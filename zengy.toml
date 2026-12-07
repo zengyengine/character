@@ -1,0 +1,5 @@
+name = "character"
+[integration]
+registration = "static"
+module = "character"
+entry = "module"
