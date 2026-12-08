@@ -4,7 +4,7 @@ Backend-neutral 3D character controller package for `zengy`.
 
 ## Overview
 
-`packages/character/` provides a headless-first, deterministic character controller pipeline decoupled from any specific physics engine:
+This independent package provides a headless-first, deterministic character controller pipeline decoupled from any specific physics engine:
 
 - **`src/components.zig`** — ECS components (`CharacterProfile`, `CharacterController`, `MovementIntent`, `CharacterMovementState`, `CharacterTeleportRequest`), enums (`CharacterStance`, `GroundState`, `LocomotionState`), and edge-triggered `CharacterEvent`s.
 - **`src/movement.zig`** — Pure deterministic movement math (finite-vector sanitization, horizontal acceleration/braking, walk/run clamping, facing rotation, gravity/jump integration, steep-slope slide, crouch center offset, root-motion delta integration).
@@ -15,8 +15,15 @@ Backend-neutral 3D character controller package for `zengy`.
 
 ## Usage
 
-Register `character.module()` on your `engine.App`, attach a backend to `CharacterService` (either `MockCharacterBackend` for headless simulation/tests or `JoltCharacterAdapter(@import("physics_jolt"))`), and spawn entities with `LocalTransform3D`, `CharacterController`, `MovementIntent`, and `CharacterMovementState`.
+For a custom unmanaged SDK application, register the package module on your `engine.App`, attach a backend to `CharacterService` (either `MockCharacterBackend` for headless simulation/tests or `JoltCharacterAdapter(@import("physics_jolt"))`), and spawn entities with `LocalTransform3D`, `CharacterController`, `MovementIntent`, and `CharacterMovementState`.
 
-## Migration status
+## Published release and installation
 
-This is a source snapshot from the engine migration branch, not an independent package release. Standalone dependency wiring and compatibility tests must be completed before publishing.
+[v0.1.0](https://github.com/zengyengine/character/releases/tag/v0.1.0) is published for Zengy SDK v0.3.0. From a compatible managed game, run:
+
+```sh
+zengy add character
+zengy run
+```
+
+The CLI resolves compatible package pins and generates runtime composition. Custom unmanaged applications explicitly integrate the public package API. Use the [registry](https://github.com/zengyengine/registry) for compatible published versions. For development, inspect build.zig.zon and zengy.toml and run the package's standalone tests with the pinned Zig toolchain. Main may contain post-release changes; published tags remain immutable.
