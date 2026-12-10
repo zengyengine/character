@@ -19,7 +19,7 @@ For a custom unmanaged SDK application, register the package module on your `eng
 
 ## Published releases and installation
 
-[v0.1.0](https://github.com/zengyengine/character/releases/tag/v0.1.0) supports Zengy SDK v0.3.0. From a compatible managed game, run:
+[v0.1.0](https://github.com/zengyengine/character/releases/tag/v0.1.0) supports Zengy SDK v0.3.0. [v0.2.0](https://github.com/zengyengine/character/releases/tag/v0.2.0) supports Zengy SDK v0.4.0. The package manifest pins the SDK to commit `160ea68b662d0db84ccbff4069a739f285b156cb` for reproducible builds. From a compatible managed game, run:
 
 ```sh
 zengy add character
@@ -28,6 +28,3 @@ zengy run
 
 The CLI resolves compatible package pins and generates runtime composition. Custom unmanaged applications explicitly integrate the public package API. Use the [registry](https://github.com/zengyengine/registry) for compatible published versions. For development, inspect `build.zig.zon` and run standalone package tests with the pinned Zig toolchain. Main may contain post-release changes; published tags remain immutable.
 
-## 0.2.0 release candidate
-
-The unreleased `0.2.0` candidate targets the Zengy 0.4 relationship-based scene graph API. Its SDK dependency is pinned to an exact candidate commit for reproducible validation; retarget this pin to the finalized SDK 0.4 commit before publishing.
