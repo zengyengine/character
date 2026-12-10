@@ -27,4 +27,3 @@ zengy run
 ```
 
 The CLI resolves compatible package pins and generates runtime composition. Custom unmanaged applications explicitly integrate the public package API. Use the [registry](https://github.com/zengyengine/registry) for compatible published versions. For development, inspect `build.zig.zon` and run standalone package tests with the pinned Zig toolchain. Main may contain post-release changes; published tags remain immutable.
-
