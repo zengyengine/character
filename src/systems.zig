@@ -138,12 +138,12 @@ fn nlerpQuat(a: [4]f32, b: [4]f32, alpha: f32) [4]f32 {
 }
 
 fn parentMatrix(world: *const engine.World, entity: engine.EntityHandle) ?[16]f32 {
-    const p = world.getConst(entity, scene.Parent) orelse return null;
-    if (!world.isAlive(p.entity)) return null;
-    if (world.getConst(p.entity, GlobalTransform3D)) |gt| {
+    const parent = scene.graph.parentOf(world, entity) orelse return null;
+    if (!world.isAlive(parent)) return null;
+    if (world.getConst(parent, GlobalTransform3D)) |gt| {
         return gt.m;
     }
-    if (world.getConst(p.entity, LocalTransform3D)) |lt| {
+    if (world.getConst(parent, LocalTransform3D)) |lt| {
         return scene.incremental.trs4(lt.*);
     }
     return null;

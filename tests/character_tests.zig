@@ -9,9 +9,13 @@ const character = @import("character");
 const LocalTransform3D = scene.incremental.LocalTransform3D;
 const PresentationTransform3D = scene.incremental.PresentationTransform3D;
 
-fn setupApp(allocator: std.mem.Allocator, mock: *character.MockCharacterBackend) !engine.App {
-    var app = engine.App.init(allocator, .{ .fixed_dt = 1.0 / 60.0 });
-    errdefer app.deinit();
+fn setupApp(allocator: std.mem.Allocator, mock: *character.MockCharacterBackend) !*engine.App {
+    const app = try allocator.create(engine.App);
+    app.* = engine.App.init(allocator, .{ .fixed_dt = 1.0 / 60.0 });
+    errdefer {
+        app.deinit();
+        allocator.destroy(app);
+    }
 
     try app.registerModule(scene.module());
     try app.registerModule(character.module());
@@ -20,6 +24,11 @@ fn setupApp(allocator: std.mem.Allocator, mock: *character.MockCharacterBackend)
     const svc = app.resources.get(character.CharacterService).?;
     svc.setBackend(mock, character.MockCharacterBackend.vtable());
     return app;
+}
+
+fn teardownApp(allocator: std.mem.Allocator, app: *engine.App) void {
+    app.deinit();
+    allocator.destroy(app);
 }
 
 fn spawnCharacter(app: *engine.App, pos: [3]f32, profile: character.CharacterProfile) !engine.EntityHandle {
@@ -36,8 +45,8 @@ test "character acceleration, walk/run clamping, and braking to rest" {
     var mock = character.MockCharacterBackend.init(allocator);
     defer mock.deinit();
 
-    var app = try setupApp(allocator, &mock);
-    defer app.deinit();
+    const app = try setupApp(allocator, &mock);
+    defer teardownApp(allocator, app);
 
     const profile = character.CharacterProfile{
         .max_walk_speed = 4.0,
@@ -45,7 +54,7 @@ test "character acceleration, walk/run clamping, and braking to rest" {
         .acceleration = 20.0,
         .braking = 30.0,
     };
-    const e = try spawnCharacter(&app, .{ 0, 1.0, 0 }, profile);
+    const e = try spawnCharacter(app, .{ 0, 1.0, 0 }, profile);
 
     // Accelerate in +X at walk speed.
     app.world.get(e, character.MovementIntent).?.direction = .{ 1, 0, 0 };
@@ -83,11 +92,11 @@ test "jump edge consumption across multiple ticks" {
     var mock = character.MockCharacterBackend.init(allocator);
     defer mock.deinit();
 
-    var app = try setupApp(allocator, &mock);
-    defer app.deinit();
+    const app = try setupApp(allocator, &mock);
+    defer teardownApp(allocator, app);
 
     const profile = character.CharacterProfile{ .jump_speed = 6.0, .gravity = 20.0 };
-    const e = try spawnCharacter(&app, .{ 0, 0.9, 0 }, profile);
+    const e = try spawnCharacter(app, .{ 0, 0.9, 0 }, profile);
 
     // Settle on ground for 1 tick.
     try app.tick(1.0 / 60.0);
@@ -125,15 +134,15 @@ test "crouch with and without ceiling clearance" {
     var mock = character.MockCharacterBackend.init(allocator);
     defer mock.deinit();
 
-    var app = try setupApp(allocator, &mock);
-    defer app.deinit();
+    const app = try setupApp(allocator, &mock);
+    defer teardownApp(allocator, app);
 
     const profile = character.CharacterProfile{
         .capsule_radius = 0.35,
         .capsule_half_height = 0.55, // standing height = 1.8m
         .crouch_half_height = 0.25, // crouching height = 1.2m
     };
-    const e = try spawnCharacter(&app, .{ 0, 0.9, 0 }, profile);
+    const e = try spawnCharacter(app, .{ 0, 0.9, 0 }, profile);
     try app.tick(1.0 / 60.0);
 
     // Crouch down.
@@ -160,10 +169,10 @@ test "moving platform velocity compensation does not double-apply" {
     defer mock.deinit();
     mock.ground_velocity = .{ 3.0, 0.0, 0.0 };
 
-    var app = try setupApp(allocator, &mock);
-    defer app.deinit();
+    const app = try setupApp(allocator, &mock);
+    defer teardownApp(allocator, app);
 
-    const e = try spawnCharacter(&app, .{ 0, 0.9, 0 }, .{});
+    const e = try spawnCharacter(app, .{ 0, 0.9, 0 }, .{});
     // Stand still on the moving platform for 60 ticks (1 second).
     for (0..60) |_| {
         try app.tick(1.0 / 60.0);
@@ -184,10 +193,10 @@ test "teleport request moves character and resets velocity" {
     var mock = character.MockCharacterBackend.init(allocator);
     defer mock.deinit();
 
-    var app = try setupApp(allocator, &mock);
-    defer app.deinit();
+    const app = try setupApp(allocator, &mock);
+    defer teardownApp(allocator, app);
 
-    const e = try spawnCharacter(&app, .{ 0, 0.9, 0 }, .{});
+    const e = try spawnCharacter(app, .{ 0, 0.9, 0 }, .{});
     app.world.get(e, character.MovementIntent).?.direction = .{ 1, 0, 0 };
     for (0..10) |_| {
         try app.tick(1.0 / 60.0);
@@ -215,11 +224,11 @@ test "despawn cleanup reaps runtime handles" {
     var mock = character.MockCharacterBackend.init(allocator);
     defer mock.deinit();
 
-    var app = try setupApp(allocator, &mock);
-    defer app.deinit();
+    const app = try setupApp(allocator, &mock);
+    defer teardownApp(allocator, app);
 
-    const e1 = try spawnCharacter(&app, .{ 0, 0.9, 0 }, .{});
-    const e2 = try spawnCharacter(&app, .{ 2, 0.9, 0 }, .{});
+    const e1 = try spawnCharacter(app, .{ 0, 0.9, 0 }, .{});
+    const e2 = try spawnCharacter(app, .{ 2, 0.9, 0 }, .{});
     try app.tick(1.0 / 60.0);
 
     const svc = app.resources.get(character.CharacterService).?;
@@ -243,13 +252,13 @@ test "1000-controller deterministic stress test" {
     var mock = character.MockCharacterBackend.init(allocator);
     defer mock.deinit();
 
-    var app = try setupApp(allocator, &mock);
-    defer app.deinit();
+    const app = try setupApp(allocator, &mock);
+    defer teardownApp(allocator, app);
 
     const count: usize = 1000;
     for (0..count) |i| {
         const fi: f32 = @floatFromInt(i);
-        const e = try spawnCharacter(&app, .{ fi * 1.5, 0.9, 0.0 }, .{});
+        const e = try spawnCharacter(app, .{ fi * 1.5, 0.9, 0.0 }, .{});
         app.world.get(e, character.MovementIntent).?.direction = .{ 0, 0, -1 };
     }
 
@@ -311,10 +320,10 @@ test "setBackend replacement destroys old handles and recreates on new backend" 
     var mock2 = character.MockCharacterBackend.init(allocator);
     defer mock2.deinit();
 
-    var app = try setupApp(allocator, &mock1);
-    defer app.deinit();
+    const app = try setupApp(allocator, &mock1);
+    defer teardownApp(allocator, app);
 
-    const e = try spawnCharacter(&app, .{ 1.0, 0.9, 2.0 }, .{});
+    const e = try spawnCharacter(app, .{ 1.0, 0.9, 2.0 }, .{});
     try app.tick(1.0 / 60.0);
     try std.testing.expectEqual(@as(usize, 1), mock1.activeCount());
     try std.testing.expectEqual(@as(usize, 0), mock2.activeCount());
@@ -337,12 +346,12 @@ test "module shutdown and rollback cleans up backend controllers and service" {
     defer mock.deinit();
 
     {
-        var app = try setupApp(allocator, &mock);
-        _ = try spawnCharacter(&app, .{ 0, 0.9, 0 }, .{});
+        const app = try setupApp(allocator, &mock);
+        _ = try spawnCharacter(app, .{ 0, 0.9, 0 }, .{});
         try app.tick(1.0 / 60.0);
         try std.testing.expectEqual(@as(usize, 1), mock.activeCount());
         try std.testing.expect((app.services.getService("engine.character.controller", 1) catch null) != null);
-        app.deinit();
+        teardownApp(allocator, app);
     }
     try std.testing.expectEqual(@as(usize, 0), mock.activeCount());
 }
@@ -352,13 +361,13 @@ test "parented character hierarchy converts between world and local transforms" 
     var mock = character.MockCharacterBackend.init(allocator);
     defer mock.deinit();
 
-    var app = try setupApp(allocator, &mock);
-    defer app.deinit();
+    const app = try setupApp(allocator, &mock);
+    defer teardownApp(allocator, app);
 
     const parent = try app.world.spawn();
     try app.world.set(parent, LocalTransform3D, .{ .translation = .{ 10.0, 0.0, 0.0 } });
 
-    const child = try spawnCharacter(&app, .{ 2.0, 0.9, 0.0 }, .{});
+    const child = try spawnCharacter(app, .{ 2.0, 0.9, 0.0 }, .{});
     try scene.graph.reparent(&app.world, child, parent, .{});
 
     try app.tick(1.0 / 60.0);
@@ -405,10 +414,10 @@ test "smooth facing, FacingMode, RootMotionMode, LocomotionState.deriveWithProfi
     try std.testing.expectEqual(character.LocomotionState.running, character.LocomotionState.deriveWithProfile(fast_run, custom_profile));
 
     // MovementAuthority arbitration.
-    var intent = character.MovementIntent{ .direction = .{ 1, 0, 0 }, .authority = @intFromEnum(character.MovementAuthority.player) };
-    try std.testing.expect(character.arbitrateIntent(&intent, .{ .direction = .{ 0, 0, 1 }, .authority = @intFromEnum(character.MovementAuthority.cutscene) }));
+    var intent = character.MovementIntent{ .direction = .{ 1, 0, 0 }, .authority = @backingInt(character.MovementAuthority.player) };
+    try std.testing.expect(character.arbitrateIntent(&intent, .{ .direction = .{ 0, 0, 1 }, .authority = @backingInt(character.MovementAuthority.cutscene) }));
     try std.testing.expectApproxEqAbs(@as(f32, 1.0), intent.direction[2], 1e-4);
-    try std.testing.expect(!character.arbitrateIntent(&intent, .{ .direction = .{ -1, 0, 0 }, .authority = @intFromEnum(character.MovementAuthority.ai) }));
+    try std.testing.expect(!character.arbitrateIntent(&intent, .{ .direction = .{ -1, 0, 0 }, .authority = @backingInt(character.MovementAuthority.ai) }));
     try std.testing.expectApproxEqAbs(@as(f32, 1.0), intent.direction[2], 1e-4);
 }
 
@@ -417,10 +426,10 @@ test "backend update error propagation" {
     var mock = character.MockCharacterBackend.init(allocator);
     defer mock.deinit();
 
-    var app = try setupApp(allocator, &mock);
-    defer app.deinit();
+    const app = try setupApp(allocator, &mock);
+    defer teardownApp(allocator, app);
 
-    _ = try spawnCharacter(&app, .{ 0, 0.9, 0 }, .{});
+    _ = try spawnCharacter(app, .{ 0, 0.9, 0 }, .{});
     mock.fail_updates = true;
     try std.testing.expectError(error.BackendFailed, app.tick(1.0 / 60.0));
 }
@@ -479,15 +488,15 @@ test "profile rebuild rollback preserves old controller, stance, and PoseHistory
     var mock = character.MockCharacterBackend.init(allocator);
     defer mock.deinit();
 
-    var app = try setupApp(allocator, &mock);
-    defer app.deinit();
+    const app = try setupApp(allocator, &mock);
+    defer teardownApp(allocator, app);
 
     const profile = character.CharacterProfile{
         .capsule_radius = 0.35,
         .capsule_half_height = 0.55,
         .crouch_half_height = 0.25,
     };
-    const e = try spawnCharacter(&app, .{ 1.5, 0.9, -2.0 }, profile);
+    const e = try spawnCharacter(app, .{ 1.5, 0.9, -2.0 }, profile);
     try app.tick(1.0 / 60.0);
 
     // Crouch and verify stance.
@@ -565,15 +574,15 @@ test "P1-11: applied_profile stays consistent with backend and avoids infinite r
     var mock = character.MockCharacterBackend.init(allocator);
     defer mock.deinit();
 
-    var app = try setupApp(allocator, &mock);
-    defer app.deinit();
+    const app = try setupApp(allocator, &mock);
+    defer teardownApp(allocator, app);
 
     const initial_profile = character.CharacterProfile{
         .capsule_radius = 0.35,
         .max_walk_speed = 4.0,
         .acceleration = 100.0,
     };
-    const e = try spawnCharacter(&app, .{ 0, 0.9, 0 }, initial_profile);
+    const e = try spawnCharacter(app, .{ 0, 0.9, 0 }, initial_profile);
     try app.tick(1.0 / 60.0);
 
     const svc = app.resources.get(character.CharacterService).?;

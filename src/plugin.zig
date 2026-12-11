@@ -35,6 +35,18 @@ fn accessPair(comptime comps: anytype, comptime ress: anytype) []const []const u
     };
 }
 
+fn accessComponentsAndRelationships(comptime comps: anytype, comptime rels: anytype) []const []const u8 {
+    return comptime blk: {
+        const c = engine.access.components(comps);
+        const r = engine.access.relationships(rels);
+        var out: [c.len + r.len][]const u8 = undefined;
+        for (c, 0..) |item, i| out[i] = item;
+        for (r, 0..) |item, i| out[c.len + i] = item;
+        const final = out;
+        break :blk &final;
+    };
+}
+
 fn buildModule(raw_app: *anyopaque) !void {
     const app: *engine.App = @ptrCast(@alignCast(raw_app));
 
@@ -43,7 +55,7 @@ fn buildModule(raw_app: *anyopaque) !void {
     _ = try app.registerComponent(CharacterMovementState);
     _ = try app.registerComponent(CharacterTeleportRequest);
     _ = try app.registerComponent(PresentationTransform3D);
-    _ = try app.registerComponent(scene.graph.HierarchyLinks);
+    try app.registerRelationship(scene.graph.ChildOf);
     _ = try app.registerComponent(animation.Animator);
     try app.world.enableChangeTracking(CharacterController);
 
@@ -81,7 +93,7 @@ fn buildModule(raw_app: *anyopaque) !void {
         .sets = &.{systems.SetIntent},
         .stage = .fixed_update,
         .before_sets = if (has_physics) &.{"physics.sync_in"} else &.{},
-        .reads = engine.access.components(.{ LocalTransform3D, scene.Parent, GlobalTransform3D }),
+        .reads = accessComponentsAndRelationships(.{ LocalTransform3D, GlobalTransform3D }, .{scene.graph.ChildOf}),
         .writes = accessPair(.{CharacterController}, .{CharacterService}),
         .run = systems.reconcileControllersSystem,
     });
@@ -102,7 +114,7 @@ fn buildModule(raw_app: *anyopaque) !void {
         .stage = .fixed_update,
         .after = &.{systems.SetSimulate},
         .after_sets = if (has_physics) &.{"physics.sync_out"} else &.{},
-        .reads = engine.access.components(.{ CharacterController, CharacterMovementState, scene.Parent, GlobalTransform3D }),
+        .reads = accessComponentsAndRelationships(.{ CharacterController, CharacterMovementState, GlobalTransform3D }, .{scene.graph.ChildOf}),
         .writes = accessPair(.{LocalTransform3D}, .{CharacterService}),
         .run = systems.syncTransformsSystem,
     });
@@ -121,7 +133,7 @@ fn buildModule(raw_app: *anyopaque) !void {
             .name = "character.sync_animator_root_motion",
             .stage = .update,
             .after_sets = &.{animation.SetAdvance.name},
-            .reads = engine.access.components(.{ CharacterController, scene.Parent, scene.graph.HierarchyLinks }),
+            .reads = accessComponentsAndRelationships(.{CharacterController}, .{scene.graph.ChildOf}),
             .writes = engine.access.components(.{ MovementIntent, animation.Animator }),
             .run = systems.syncAnimatorRootMotionSystem,
         });
@@ -148,7 +160,7 @@ pub fn module() engine.Module {
     return .{
         .descriptor = .{
             .id = "official.character",
-            .version = "0.1.0",
+            .version = "0.2.0",
             .provides_capabilities = &.{"engine.character.controller/1"},
         },
         .build = buildModule,
