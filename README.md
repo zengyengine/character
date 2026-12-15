@@ -17,13 +17,10 @@ This independent package provides a headless-first, deterministic character cont
 
 For a custom unmanaged SDK application, register the package module on your `engine.App`, attach a backend to `CharacterService` (either `MockCharacterBackend` for headless simulation/tests or `JoltCharacterAdapter(@import("physics_jolt"))`), and spawn entities with `LocalTransform3D`, `CharacterController`, `MovementIntent`, and `CharacterMovementState`.
 
-## Published releases and installation
+## Zig Build integration
 
-[v0.1.0](https://github.com/zengyengine/character/releases/tag/v0.1.0) supports Zengy SDK v0.3.0. [v0.2.0](https://github.com/zengyengine/character/releases/tag/v0.2.0) supports Zengy SDK v0.4.0. The package manifest pins the SDK to commit `160ea68b662d0db84ccbff4069a739f285b156cb` for reproducible builds. From a compatible managed game, run:
+The package is a normal Zig dependency; it does not require the Zengy CLI or a package registry. Add a pinned package archive or local checkout with Zig's package manager, then compose its public module in your own `build.zig` using the `createZengyModule` factory and the SDK dependency selected by your project. Register the returned `module()` on your app. This lets the game and package share the same SDK module graph.
 
-```sh
-zengy add character
-zengy run
-```
+The package's `build.zig.zon` pins the SDK revision used for standalone development and tests. Run `zig build test` with Zig 0.17.1 to validate the package. For headless games, `MockCharacterBackend` provides a deterministic backend; projects that select Physics Jolt can explicitly provide `JoltCharacterAdapter`.
 
-The CLI resolves compatible package pins and generates runtime composition. Custom unmanaged applications explicitly integrate the public package API. Use the [registry](https://github.com/zengyengine/registry) for compatible published versions. For development, inspect `build.zig.zon` and run standalone package tests with the pinned Zig toolchain. Main may contain post-release changes; published tags remain immutable.
+Character 0.2.0 targets Zengy SDK 0.4.x; 0.1.0 targets SDK 0.3.x. See the [package API](src/root.zig) and the engine's package integration guide for the exact build composition contract.
