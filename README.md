@@ -23,4 +23,4 @@ The package is a normal Zig dependency; it does not require the Zengy CLI or a p
 
 The package's `build.zig.zon` pins the SDK revision used for standalone development and tests. Run `zig build test` with Zig 0.17.1 to validate the package. For headless games, `MockCharacterBackend` provides a deterministic backend; projects that select Physics Jolt can explicitly provide `JoltCharacterAdapter`.
 
-Character 0.2.0 targets Zengy SDK 0.4.x; 0.1.0 targets SDK 0.3.x. See the [package API](src/root.zig) and the engine's package integration guide for the exact build composition contract.
+Character 0.2.0 targets Zengy SDK 0.5.0. See the [package API](src/root.zig) and the engine's package integration guide for the exact build composition contract.
